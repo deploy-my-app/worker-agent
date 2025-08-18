@@ -8,6 +8,7 @@ import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
@@ -20,30 +21,37 @@ import jakarta.ws.rs.core.Response;
 public class VmController {
 
     @Inject
-    FirecrackerService firecrackerService;
+    CloudHypervisorService cloudHypervisorService;
 
     @POST
     public Response createVM(VmConfiguration vm) {
-        firecrackerService.createVM(vm);
+        cloudHypervisorService.createVM(vm);
+        return Response.status(Response.Status.ACCEPTED).build();
+    }
+
+    @PUT
+    @Path("/{vmId}")
+    public Response modifyVM(@PathParam("vmId") UUID vmId, VmConfiguration vm) {
+        cloudHypervisorService.modifyVM(vmId, vm);
         return Response.status(Response.Status.ACCEPTED).build();
     }
 
     @DELETE
     @Path("/{vmId}")
     public Response deleteVM(@PathParam("vmId") UUID vmId) {
-        firecrackerService.deleteVM(vmId);
+        cloudHypervisorService.deleteVM(vmId);
         return Response.status(Response.Status.ACCEPTED).build();
     }
 
     @GET
     public List<String> listVMs() {
-        return firecrackerService.getVms();
+        return cloudHypervisorService.getVms();
     }
 
     @GET
     @Path("/{vmId}")
     public Response getVMStatus(@PathParam("vmId") UUID vmId) {
-        boolean isRunning = firecrackerService.getVm(vmId);
+        boolean isRunning = cloudHypervisorService.getVm(vmId);
         return Response.ok(isRunning).build();
     }
 }
