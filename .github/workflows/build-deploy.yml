@@ -12,6 +12,8 @@ on:
 jobs:
   build-deploy:
     runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/graalvm/native-image-community:21
     steps:
       - name: Check out the repo
         uses: actions/checkout@v4
@@ -24,14 +26,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-maven-
 
-      - name: Set up Java
-        uses: actions/setup-java@v4
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-
       - name: Build app
-        run: ./mvnw clean verify
+        run: ./mvnw clean verify -Dnative
 
       - name: Save build artifact
         uses: actions/upload-artifact@v4
