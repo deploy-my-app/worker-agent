@@ -1,0 +1,36 @@
+name: Build app and deploy
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/graalvm/native-image-community:21
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Cache Maven packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
+      - name: Build app
+        run: ./mvnw clean verify -Dnative
+
+      - name: Save build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: artifact
+          path: target/**/worker-agent-*-runner
