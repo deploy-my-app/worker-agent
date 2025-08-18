@@ -2,50 +2,67 @@ package com.deploymyapp;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
 @ApplicationScoped
 public class CloudHypervisorService {
 
-    public void createVM(VmConfiguration vm) {
-        runCommand(
+    private final Set<UUID> vms = ConcurrentHashMap.newKeySet();
+
+    public UUID createVM(VmConfiguration vm) {
+        UUID vmId = UUID.randomUUID();
+        startProcess(
             "cloud-hypervisor",
-            "create",
-            "--name", vm.name(),
-            "--cpus", String.valueOf(vm.cpu()),
-            "--memory", String.valueOf(vm.memory()),
+            "--api-socket", socketPath(vmId),
+            "--cpus", "boot=" + vm.cpu(),
+            "--memory", "size=" + vm.memory() + "M",
             "--kernel", vm.os()
         );
+        vms.add(vmId);
+        return vmId;
     }
 
     public void modifyVM(UUID vmId, VmConfiguration vm) {
         runCommand(
-            "cloud-hypervisor",
-            "modify",
-            "--vm-id", vmId.toString(),
-            "--cpus", String.valueOf(vm.cpu()),
-            "--memory", String.valueOf(vm.memory())
+            "ch-remote",
+            "--api-socket", socketPath(vmId),
+            "resize",
+            "--cpus", "boot=" + vm.cpu(),
+            "--memory", "size=" + vm.memory() + "M"
         );
     }
 
     public void deleteVM(UUID vmId) {
-        runCommand("cloud-hypervisor", "delete", vmId.toString());
+        String socket = socketPath(vmId);
+        runCommand("ch-remote", "--api-socket", socket, "shutdown");
+        runCommand("ch-remote", "--api-socket", socket, "delete");
+        vms.remove(vmId);
     }
 
     public boolean getVm(UUID vmId) {
-        String output = runCommand("cloud-hypervisor", "status", vmId.toString());
-        return output.contains("Running");
+        String output = runCommand("ch-remote", "--api-socket", socketPath(vmId), "info");
+        return output.contains("\"state\": \"Running\"");
     }
 
-    public List<String> getVms() {
-        String output = runCommand("cloud-hypervisor", "list");
-        return Arrays.stream(output.split("\\R"))
-                     .filter(line -> !line.isBlank())
-                     .toList();
+    public List<UUID> getVms() {
+        return List.copyOf(vms);
+    }
+
+    private String socketPath(UUID vmId) {
+        return "/tmp/ch-" + vmId + ".sock";
+    }
+
+    private void startProcess(String... command) {
+        try {
+            new ProcessBuilder(command).start();
+        } catch (IOException e) {
+            throw new RuntimeException("Failed to start command", e);
+        }
     }
 
     private String runCommand(String... command) {

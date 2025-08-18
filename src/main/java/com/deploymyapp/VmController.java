@@ -25,8 +25,8 @@ public class VmController {
 
     @POST
     public Response createVM(VmConfiguration vm) {
-        cloudHypervisorService.createVM(vm);
-        return Response.status(Response.Status.ACCEPTED).build();
+        UUID vmId = cloudHypervisorService.createVM(vm);
+        return Response.status(Response.Status.ACCEPTED).entity(vmId).build();
     }
 
     @PUT
@@ -44,7 +44,7 @@ public class VmController {
     }
 
     @GET
-    public List<String> listVMs() {
+    public List<UUID> listVMs() {
         return cloudHypervisorService.getVms();
     }
 
